@@ -1,0 +1,105 @@
+{
+  "manifest_version": 3,
+  "name": "XCLIPS",
+  "version": "1.0.0",
+  "version_name": "v1",
+  "description": "Full-screen vertical video feed for X on desktop with comments, quick reply composer, saved GIFs, Appearance themes, and Grok integration.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "downloads"
+  ],
+  "host_permissions": [
+    "https://api.x.com/*",
+    "https://caps.x.com/*",
+    "https://upload.x.com/*",
+    "https://abs-0.twimg.com/*",
+    "https://*.tenor.com/*",
+    "https://*.giphy.com/*",
+    "https://upload.twitter.com/*",
+    "https://twitter.com/*",
+    "https://www.x.com/*",
+    "https://x.com/*",
+    "https://*.pscp.tv/*",
+    "https://*.periscope.tv/*",
+    "https://publish.x.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    },
+    "default_title": "Open XCLIPS feed for this post (Alt+Shift+V)"
+  },
+  "commands": {
+    "_execute_action": {
+      "description": "Open the XCLIPS feed for the current post",
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      }
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://www.x.com/*"
+      ],
+      "js": [
+        "src/xclip-grok-main.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://www.x.com/*"
+      ],
+      "js": [
+        "src/xapi.js",
+        "src/emoji-data.js",
+        "src/composer.js",
+        "src/xclip-state.js",
+        "src/xclip-launcher.js",
+        "src/xclip-grok-chat.js",
+        "src/xclip-grok.js",
+        "src/xclip-feed.js",
+        "src/xc-icons.js",
+        "src/xc-theme.js",
+        "src/xc-share.js",
+        "src/xc-comments.js",
+        "src/hls.min.js",
+        "src/xc-player.js",
+        "src/content.js"
+      ],
+      "css": [
+        "src/xc-player.css",
+        "src/composer.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/xc-player.css",
+        "src/composer.css"
+      ],
+      "matches": [
+        "https://x.com/*",
+        "https://www.x.com/*",
+        "https://twitter.com/*"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.vscode/
+.idea/
+
+# Backups and build output
+*.bak
+*.bak*
+*.orig
+*.tmp
+*.log
+*.zip
+dist/
+node_modules/

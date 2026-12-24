@@ -985,10 +985,6 @@
       tabSaved.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setActiveTab('saved'); });
       dialog._xclipRefreshSaved = () => {
         if (!savedPane.hidden) renderNativeSavedGrid(savedPane, dialog);
-        else {
-          const cnt = (savedGifStore().getAll?.() || []).length;
-          if (typeof countSpan !== 'undefined' && countSpan) countSpan.textContent = cnt ? ('(' + cnt + ')') : '';
-        }
       };
     }
 

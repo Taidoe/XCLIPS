@@ -498,8 +498,10 @@
     rootEl.appendChild(pop);
 
     // Anchor beside the top-right controls stack first, avoiding overlap with rail/controls/drawer
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const ownerDoc = pop.ownerDocument || document;
+    const ownerWin = ownerDoc.defaultView || window;
+    const vw = ownerWin.innerWidth;
+    const vh = ownerWin.innerHeight;
     const pad = 12;
     const popRect = pop.getBoundingClientRect();
     const popW = popRect.width || 288;
@@ -540,14 +542,14 @@
 
     const onOutside = (e) => {
       if (!pop.isConnected) {
-        document.removeEventListener('pointerdown', onOutside, true);
+        ownerDoc.removeEventListener('pointerdown', onOutside, true);
         return;
       }
       if (pop.contains(e.target) || (anchorEl && anchorEl.contains(e.target))) return;
       pop.remove();
-      document.removeEventListener('pointerdown', onOutside, true);
+      ownerDoc.removeEventListener('pointerdown', onOutside, true);
     };
-    setTimeout(() => document.addEventListener('pointerdown', onOutside, true), 0);
+    setTimeout(() => ownerDoc.addEventListener('pointerdown', onOutside, true), 0);
 
     return pop;
   }

@@ -50,6 +50,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     const init = {
       method,
       headers: { 'content-type': 'application/json', accept: 'application/json' },
+      ...(typeof AbortSignal?.timeout === 'function' ? { signal: AbortSignal.timeout(15000) } : {}),
       ...(method !== 'GET' && msg.body !== undefined ? { body: typeof msg.body === 'string' ? msg.body : JSON.stringify(msg.body) } : {}),
     };
     fetch(url, init).then(async (resp) => {
@@ -69,7 +70,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       sendResponse({ ok: false, error: 'blocked-host' });
       return false;
     }
-    fetch(url, { headers: { accept: 'application/json' } }).then(async (resp) => {
+    fetch(url, { headers: { accept: 'application/json' }, ...(typeof AbortSignal?.timeout === 'function' ? { signal: AbortSignal.timeout(15000) } : {}) }).then(async (resp) => {
       let data = null;
       try { data = await resp.json(); } catch { data = null; }
       sendResponse({ ok: resp.ok, status: resp.status, data });

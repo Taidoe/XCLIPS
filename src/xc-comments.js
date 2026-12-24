@@ -2508,6 +2508,8 @@
     function destroy() {
       try { lcResizeObs?.disconnect?.(); } catch { /* ignore */ }
       disconnectLiveChat();
+      try { lcResizeObs?.disconnect(); } catch { /* ignore */ }
+      lcResizeObs = null;
       dismissHovercard();
       if (composerInstance?.close) {
         try { composerInstance.close(); } catch { /* ignore */ }

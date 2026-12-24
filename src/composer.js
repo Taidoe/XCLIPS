@@ -2517,7 +2517,8 @@
       ])]);
       (modal || root).append(layerP);
     }
-    function close() { clearTimeout(hlTimer); emojiPicker?.close(); gifPicker?.close(); locPopover?.close(); discPopover?.close(); root.remove(); o.onClose?.(); }
+    let editorRO = null;
+    function close() { clearTimeout(hlTimer); try { editorRO?.disconnect(); } catch { /* ignore */ } editorRO = null; emojiPicker?.close(); gifPicker?.close(); locPopover?.close(); discPopover?.close(); root.remove(); o.onClose?.(); }
 
     // ---------- mount ----------
     const mountTo = o.container || document.body;
@@ -2535,7 +2536,7 @@
       try { state.geoEnabled = await api.geoEnabled(); } catch { state.geoEnabled = cfg.geoEnabled !== false; }
       if (root.isConnected) render();
     })();
-    if (typeof ResizeObserver === 'function') { try { let roW = -1; new ResizeObserver(() => { const w = editor.clientWidth; if (w === roW) return; roW = w; cachedEditorW = w; if (root.isConnected && textarea.value) autosize(); }).observe(editor); } catch { /* ignore */ } }
+    if (typeof ResizeObserver === 'function') { try { let roW = -1; editorRO = new ResizeObserver(() => { const w = editor.clientWidth; if (w === roW) return; roW = w; cachedEditorW = w; if (root.isConnected && textarea.value) autosize(); }); editorRO.observe(editor); } catch { /* ignore */ } }
     if (o.autofocus !== false) setTimeout(() => textarea.focus({ preventScroll: true }), 0);
 
     return {

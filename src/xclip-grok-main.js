@@ -345,7 +345,7 @@
     if (!/^\d+$/.test(id)) return { ok: false, error: 'bad-id' };
     const permalink = `/${handle || 'i'}/status/${id}`;
     const url = `https://x.com${permalink}`;
-    const steps = [];
+    let steps = [];
     let hook = findHook(id);
     let navigated = false;
     if (!hook && allowRoute && handle) {

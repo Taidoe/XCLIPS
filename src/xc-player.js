@@ -1782,20 +1782,22 @@
     addItem('palette', 'Appearance', () => globalThis.XC_THEME?.openAppearancePopover(rootEl, anchorEl));
 
     rootEl.appendChild(pop);
+    const ownerDoc = pop.ownerDocument || document;
+    const ownerWin = ownerDoc.defaultView || window;
     const ar = anchorEl.getBoundingClientRect();
     const pr = pop.getBoundingClientRect();
-    const left = Math.max(10, Math.min(ar.left - pr.width - 8, window.innerWidth - pr.width - 10));
-    const top = Math.max(10, Math.min(ar.top, window.innerHeight - pr.height - 10));
+    const left = Math.max(10, Math.min(ar.left - pr.width - 8, ownerWin.innerWidth - pr.width - 10));
+    const top = Math.max(10, Math.min(ar.top, ownerWin.innerHeight - pr.height - 10));
     pop.style.left = Math.round(left) + 'px';
     pop.style.top = Math.round(top) + 'px';
 
     const onDown = (e) => {
-      if (!pop.isConnected) { document.removeEventListener('pointerdown', onDown, true); return; }
+      if (!pop.isConnected) { ownerDoc.removeEventListener('pointerdown', onDown, true); return; }
       if (pop.contains(e.target) || anchorEl.contains(e.target)) return;
       pop.remove();
-      document.removeEventListener('pointerdown', onDown, true);
+      ownerDoc.removeEventListener('pointerdown', onDown, true);
     };
-    setTimeout(() => document.addEventListener('pointerdown', onDown, true), 0);
+    setTimeout(() => ownerDoc.addEventListener('pointerdown', onDown, true), 0);
   }
 
   // v1.4.58: while Grok is open on the main XClips player, pause the video and hold Auto-Next.
@@ -1967,22 +1969,24 @@
     rootEl.appendChild(pop);
 
     const ar = anchorEl.getBoundingClientRect();
+    const ownerDoc = pop.ownerDocument || document;
+    const ownerWin = ownerDoc.defaultView || window;
     const pr = pop.getBoundingClientRect();
     let left = ar.left - pr.width - 8;
     if (left < 8) left = ar.right + 8;
-    left = Math.max(8, Math.min(left, window.innerWidth - pr.width - 8));
+    left = Math.max(8, Math.min(left, ownerWin.innerWidth - pr.width - 8));
     let top = ar.top;
-    if (top + pr.height > window.innerHeight - 8) top = Math.max(8, ar.bottom - pr.height);
+    if (top + pr.height > ownerWin.innerHeight - 8) top = Math.max(8, ar.bottom - pr.height);
     pop.style.left = Math.round(left) + 'px';
     pop.style.top = Math.round(top) + 'px';
 
     const onDown = (e) => {
-      if (!pop.isConnected) { document.removeEventListener('pointerdown', onDown, true); return; }
+      if (!pop.isConnected) { ownerDoc.removeEventListener('pointerdown', onDown, true); return; }
       if (pop.contains(e.target) || anchorEl.contains(e.target)) return;
       pop.remove();
-      document.removeEventListener('pointerdown', onDown, true);
+      ownerDoc.removeEventListener('pointerdown', onDown, true);
     };
-    setTimeout(() => document.addEventListener('pointerdown', onDown, true), 0);
+    setTimeout(() => ownerDoc.addEventListener('pointerdown', onDown, true), 0);
   }
 
   // ---------------------------------------------------------------------------
@@ -2739,22 +2743,24 @@
     const drawerW = (!isFs && commentsOpen && drawer?.el) ? drawer.el.getBoundingClientRect().width : 0;
     const stageRight = window.innerWidth - drawerW;
     let left = ar.right + 10;
+    const ownerDoc = pop.ownerDocument || document;
+    const ownerWin = ownerDoc.defaultView || window;
     // In fullscreen mode or whenever opening to the right would clip past the viewport/drawer edge, flip to the LEFT of the rail button
-    if (isFs || (left + pr.width > Math.min(stageRight, window.innerWidth) - 12)) {
+    if (isFs || (left + pr.width > Math.min(stageRight, ownerWin.innerWidth) - 12)) {
       left = ar.left - pr.width - 10;
     }
-    left = Math.max(12, Math.min(left, window.innerWidth - pr.width - 12));
-    const top = Math.max(12, Math.min(ar.bottom - pr.height, window.innerHeight - pr.height - 12));
+    left = Math.max(12, Math.min(left, ownerWin.innerWidth - pr.width - 12));
+    const top = Math.max(12, Math.min(ar.bottom - pr.height, ownerWin.innerHeight - pr.height - 12));
     pop.style.left = Math.round(left) + 'px';
     pop.style.top = Math.round(top) + 'px';
 
     const onDown = (e) => {
-      if (!pop.isConnected) { document.removeEventListener('pointerdown', onDown, true); return; }
+      if (!pop.isConnected) { ownerDoc.removeEventListener('pointerdown', onDown, true); return; }
       if (pop.contains(e.target) || anchorEl.contains(e.target)) return;
       pop.remove();
-      document.removeEventListener('pointerdown', onDown, true);
+      ownerDoc.removeEventListener('pointerdown', onDown, true);
     };
-    setTimeout(() => document.addEventListener('pointerdown', onDown, true), 0);
+    setTimeout(() => ownerDoc.addEventListener('pointerdown', onDown, true), 0);
   }
 
   function updateAmbientCanvas() {

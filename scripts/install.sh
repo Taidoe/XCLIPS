@@ -11,7 +11,7 @@ LAUNCH=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --launch) LAUNCH=1 ;;
-    --dir) DEST="$2"; shift ;;
+    --dir) [ $# -ge 2 ] || { echo "Missing value for --dir"; exit 1; }; DEST="$2"; shift ;;
     -h|--help) echo "Usage: install.sh [--launch] [--dir <folder>]"; exit 0 ;;
     *) echo "Unknown option: $1"; exit 1 ;;
   esac
@@ -38,15 +38,18 @@ unzip -q "$TMP/xclips.zip" -d "$TMP/x"
 # The zip may hold the files at its root or inside one folder.
 SRC="$TMP/x"
 if [ ! -f "$SRC/manifest.json" ]; then
-  SRC="$(dirname "$(find "$TMP/x" -maxdepth 3 -name manifest.json | head -n1)")"
+  FOUND="$(find "$TMP/x" -maxdepth 3 -name manifest.json | head -n1 || true)"
+  [ -n "$FOUND" ] || { echo "Downloaded archive does not contain manifest.json"; exit 1; }
+  SRC="$(dirname "$FOUND")"
 fi
-[ -f "$SRC/manifest.json" ] || { echo "Downloaded archive does not contain manifest.json"; exit 1; }
 
 # 2. Install / update (replace old extension files, keep the folder).
 mkdir -p "$DEST"
 rm -rf "$DEST/src" "$DEST/icons"
 cp -R "$SRC/." "$DEST/"
-echo "  Installed XCLIPS $(grep -o '"version_name": *"[^"]*"' "$DEST/manifest.json" | sed 's/.*"\([^"]*\)"$/\1/' || true)"
+VER="$(grep -o '"version_name": *"[^"]*"' "$DEST/manifest.json" | sed 's/.*"\([^"]*\)"$/\1/' || true)"
+[ -n "$VER" ] || VER="$(grep -o '"version": *"[^"]*"' "$DEST/manifest.json" | sed 's/.*"\([^"]*\)"$/\1/' || true)"
+echo "  Installed XCLIPS $VER"
 
 # 3. Copy the folder path to the clipboard.
 if command -v pbcopy >/dev/null 2>&1; then printf '%s' "$DEST" | pbcopy && echo "  Folder path copied to clipboard"

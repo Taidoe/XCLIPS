@@ -367,6 +367,46 @@
   function clearWarmLivePool() {
     for (const entry of warmLivePool.values()) releaseWarmLiveEntry(entry);
     warmLivePool.clear();
+    dropWarmLiveHolders();
+  }
+
+  // XCL-37: remove the hidden warm holder(s) so no background live <video> survives outside LIVE mode.
+  function dropWarmLiveHolders() {
+    const docs = [document];
+    try { if (pipWin && !pipWin.closed && pipWin.document) docs.push(pipWin.document); } catch { /* ignore */ }
+    for (const d of docs) {
+      try {
+        d.querySelectorAll('#xc-live-warm-holder').forEach((h) => {
+          h.querySelectorAll('video').forEach((v) => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch { /* ignore */ } });
+          h.remove();
+        });
+      } catch { /* ignore */ }
+    }
+  }
+
+  // XCL-37: background live decoding is only allowed while XClips is open AND LIVE mode is active.
+  function liveWarmAllowed() {
+    return Boolean(liveMode && rootEl && rootEl.isConnected);
+  }
+
+  // XCL-37: a standby warm HLS instance that becomes the active player gets full quality + a comfortable buffer.
+  function promoteStandbyHlsConfig(hls) {
+    if (!hls) return;
+    try { hls.autoLevelCapping = -1; } catch { /* ignore */ }
+    try { if (hls.autoLevelEnabled) { hls.nextLevel = -1; } } catch { /* ignore */ }
+    // Use the hls.js setter so the standby player-size cap (4px holder -> lowest rung) is actually lifted.
+    try { if (hls.capLevelToPlayerSize) hls.capLevelToPlayerSize = false; } catch { /* ignore */ }
+    try {
+      const c = hls.config;
+      if (c) {
+        c.capLevelToPlayerSize = false;
+        c.maxBufferLength = 15;
+        c.maxMaxBufferLength = 30;
+        c.backBufferLength = 15;
+        c.liveSyncDurationCount = 3;
+        c.liveMaxLatencyDurationCount = 8;
+      }
+    } catch { /* ignore */ }
   }
 
   function pruneWarmLivePool(keepUrls) {
@@ -379,18 +419,35 @@
   }
 
   function createLowLatencyHls(HlsCtor, opts = {}) {
+    // XCL-37: smooth, skip-free settings (no low-latency chasing / aggressive live-edge jumps).
+    // Standby (background warm) streams stay on the lowest rendition with a tiny buffer.
+    if (opts.standby) {
+      return new HlsCtor({
+        lowLatencyMode: false,
+        enableWorker: true,
+        backBufferLength: 2,
+        maxBufferLength: 4,
+        maxMaxBufferLength: 6,
+        liveSyncDurationCount: 3,
+        liveMaxLatencyDurationCount: 8,
+        startPosition: -1,
+        startFragPrefetch: false,
+        startLevel: 0,
+        autoLevelCapping: 0,
+        capLevelToPlayerSize: true,
+        maxBufferHole: 0.5,
+      });
+    }
     return new HlsCtor({
-      lowLatencyMode: true,
+      lowLatencyMode: false,
       enableWorker: true,
-      backBufferLength: opts.standby ? 10 : 30,
-      maxBufferLength: opts.standby ? 6 : 12,
-      maxMaxBufferLength: opts.standby ? 10 : 20,
-      liveSyncDurationCount: 1,
-      liveMaxLatencyDurationCount: 3,
+      backBufferLength: 15,
+      maxBufferLength: 15,
+      maxMaxBufferLength: 30,
+      liveSyncDurationCount: 3,
+      liveMaxLatencyDurationCount: 8,
       startPosition: -1,
       startFragPrefetch: true,
-      maxStarvationDelay: 1,
-      maxLoadingDelay: 1,
       abrEwmaDefaultEstimate: 2500000,
       // v1.4.67: cold live loads start on the lowest rung (smallest first segment -> first frame fast),
       // then ABR ramps up right after playback starts.
@@ -400,11 +457,14 @@
   }
 
   function warmLiveStream(item) {
-    // v1.4.68: also warm before XClips / LIVE mode is open (background prefetch from page load).
+    // XCL-37: never create background HLS <video> decoders unless XClips is open and LIVE mode is active.
+    if (!liveWarmAllowed()) return;
     if (!document.body) return;
     const url = item?.url || item?.variants?.[0]?.url || '';
     if (!url || !isHlsUrl(url) || warmLivePool.has(url)) return;
     if (activeLiveUrl && activeLiveUrl === url) return;
+    // XCL-37: at most 1 standby stream decoding in the background.
+    if (warmLivePool.size >= 1) return;
     const HlsCtor = globalThis.Hls;
     if (!HlsCtor || typeof HlsCtor.isSupported !== 'function' || !HlsCtor.isSupported()) return;
     try {
@@ -642,6 +702,7 @@
         destroyHls();
         warmLivePool.delete(url);
         activeHls = entry.hls;
+        promoteStandbyHlsConfig(activeHls);
         activeLiveUrl = url;
         const promoted = promoteWarmLiveVideo(cur, entry);
         bindActiveLiveHlsHandlers(activeHls, promoted, seq, expectedGen, url, true);
@@ -799,6 +860,7 @@
         destroyHls();
         warmLivePool.delete(url);
         activeHls = readyWarm.hls;
+        promoteStandbyHlsConfig(activeHls);
         activeLiveUrl = url;
         const promoted = promoteWarmLiveVideo(videoEl, readyWarm);
         bindActiveLiveHlsHandlers(activeHls, promoted, seq, expectedGen, url, true);
@@ -852,6 +914,7 @@
         if (warm && warm.hls) {
           warmLivePool.delete(url);
           hls = warm.hls;
+          promoteStandbyHlsConfig(hls);
           wasPrewarmed = Boolean(warm.manifestParsed);
           try { hls.detachMedia(); } catch { /* ignore */ }
           try { clearInterval(warm.keepAlive); } catch { /* ignore */ }
@@ -1017,19 +1080,27 @@
     decodeNeighborPosters(centerIdx);
     const keepUrls = new Set();
     const maxPre = Math.min(items.length - 1, centerIdx + 4);
+    // XCL-37: drop stale standby streams BEFORE warming the new next one (pool holds at most 1).
+    {
+      const nxt = items[centerIdx + 1];
+      if (nxt?.isLive && nxt.url) pruneWarmLivePool(new Set([nxt.url]));
+      else if (!(nxt?.isLive && !nxt.url && !nxt._liveDead)) pruneWarmLivePool(new Set());
+    }
     for (let i = centerIdx + 1; i <= maxPre; i++) {
       const nextIt = items[i];
       if (!nextIt?.isLive) continue;
-      const shouldWarmHls = i <= centerIdx + 4; // v1.4.67: warm 4 ahead so fast scrolling still lands on a pre-warmed stream
+      const shouldWarmHls = i === centerIdx + 1; // XCL-37: decode at most 1 stream ahead
       if (nextIt.url) {
         if (shouldWarmHls) {
           keepUrls.add(nextIt.url);
           warmLiveStream(nextIt);
         }
+      } else if (!shouldWarmHls) {
+        resolveLiveStreamUrl(nextIt).catch(() => {});
       } else {
         resolveLiveStreamUrl(nextIt).then(() => {
           if (!liveMode || !rootEl?.isConnected) return;
-          if (shouldWarmHls && nextIt.url && !nextIt._liveDead && i > activeIndex && i <= activeIndex + 4) {
+          if (shouldWarmHls && nextIt.url && !nextIt._liveDead && i === activeIndex + 1) {
             warmLiveStream(nextIt);
           }
         }).catch(() => {});
@@ -1084,9 +1155,10 @@
         try { globalThis.XC_API?.prefetchLiveChatReplay?.(it.broadcastId); } catch { /* ignore */ }
       }
       resolveLiveStreamUrl(it).then(() => {
-        // v1.4.68: warm even before XClips is opened (root not mounted yet) so LIVE #0 is decoded on open.
+        // XCL-37: metadata only here (list / HLS URL resolution). Background decoding happens only
+        // for the next stream while LIVE mode is active (prefetchUpcomingLiveStreams).
         if (it._liveDead || !it.url) return;
-        if (idx < 4) warmLiveStream(it);
+        if (liveWarmAllowed() && idx === activeIndex + 1 && rootEl) prefetchUpcomingLiveStreams(activeIndex);
       }).catch(() => {});
     });
     try {
@@ -1132,14 +1204,14 @@
         filter((it) => it && it.isLive && it.url && !notInterestedIds.has(String(it.id)));
       if (!restored.length) return;
       prefetchedLiveState = { feedSource: createLiveFeed(), items: restored, fetchedAt: Date.now(), fromSession: true };
-      restored.slice(0, 4).forEach((it) => { try { warmLiveStream(it); } catch { /* ignore */ } });
+      // XCL-37: restored session list is metadata only; no background decoding before LIVE mode.
       restored.slice(0, 5).forEach((it) => {
         // Re-check that the cached stream is still live; drop ended ones.
         const mk = it.mediaKey;
         if (!mk || !globalThis.XC_API?.liveStreamStatus) return;
         globalThis.XC_API.liveStreamStatus(mk).then((st) => {
           if (st?.hlsUrl && !st.ended) {
-            if (st.hlsUrl !== it.url) { it.url = st.hlsUrl; it.variants = [{ url: st.hlsUrl, bitrate: 0, isHls: true }]; warmLiveStream(it); }
+            if (st.hlsUrl !== it.url) { it.url = st.hlsUrl; it.variants = [{ url: st.hlsUrl, bitrate: 0, isHls: true }]; }
           } else {
             it._liveDead = true;
             if (prefetchedLiveState?.fromSession) prefetchedLiveState.items = prefetchedLiveState.items.filter((x) => !x._liveDead);
@@ -1238,6 +1310,7 @@
       }
       liveMode = false;
       liveSkipStreak = 0;
+      clearWarmLivePool();
       syncLiveButtonUi();
       syncSpeedUi();
       if (savedRegularState) {

@@ -1,7 +1,6 @@
 # XCLIPS
 
-[![Watch the XCLIPS v1 Showcase](https://img.youtube.com/vi/kopmYcVo8Kg/maxresdefault.jpg)](https://youtu.be/kopmYcVo8Kg)
-
+https://github.com/user-attachments/assets/d0f66715-86e5-4b68-8b27-b7e34134dc19
 
 **XCLIPS** turns X (x.com) videos on desktop into a full-screen, vertical, swipe-style video feed — like a reels feed, built right into X.
 
